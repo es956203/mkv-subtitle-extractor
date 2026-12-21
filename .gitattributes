@@ -1,0 +1,2 @@
+# Keep files byte-for-byte (the .ps1/.cs need their UTF-8 BOM)
+* -text
