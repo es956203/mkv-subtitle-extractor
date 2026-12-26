@@ -8,6 +8,12 @@ using System.Collections.Generic;
 
 namespace MkvSub
 {
+    public static class Dpi
+    {
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        public static extern bool SetProcessDPIAware();
+    }
+
     public class TrackInfo
     {
         public long Number;

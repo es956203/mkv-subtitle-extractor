@@ -26,6 +26,14 @@ try {
     exit 1
 }
 
+# Draw at the real screen resolution (otherwise Windows stretches the window and
+# the text is blurry), and scale all pixel sizes ourselves. Must run before any window.
+[void][MkvSub.Dpi]::SetProcessDPIAware()
+$g = [System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero)
+$script:dpiScale = $g.DpiX / 96
+$g.Dispose()
+function Get-Px([double]$n) { return [int][Math]::Round($n * $script:dpiScale) }
+
 # key (full path) -> @{ Path; Key; Mkv; Group; Rows }
 $script:videos = [ordered]@{}
 # column index -> HashSet of excluded cell values
@@ -57,15 +65,16 @@ $font = New-Object System.Drawing.Font('Microsoft JhengHei UI', 10)
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = $appTitle
-$form.Size = New-Object System.Drawing.Size(980, 620)
-$form.MinimumSize = New-Object System.Drawing.Size(820, 480)
+$form.AutoScaleMode = 'None'
+$form.ClientSize = New-Object System.Drawing.Size((Get-Px 964), (Get-Px 581))
+$form.MinimumSize = New-Object System.Drawing.Size((Get-Px 820), (Get-Px 480))
 $form.StartPosition = 'CenterScreen'
 $form.Font = $font
 
 function New-Ctl($type, $x, $y, $w, $h, $anchor) {
     $c = New-Object "System.Windows.Forms.$type"
-    $c.Location = New-Object System.Drawing.Point($x, $y)
-    $c.Size = New-Object System.Drawing.Size($w, $h)
+    $c.Location = New-Object System.Drawing.Point((Get-Px $x), (Get-Px $y))
+    $c.Size = New-Object System.Drawing.Size((Get-Px $w), (Get-Px $h))
     $c.Anchor = $anchor
     $form.Controls.Add($c)
     return $c
@@ -95,7 +104,7 @@ $columnTitles = @('軌道', '格式', '語言', '名稱', '預設', '強制', '�
 $columnWidths = @(65, 175, 85, 165, 65, 65, 225, 95)
 $filterColumnCount = 6   # the first 6 columns can be filtered
 for ($i = 0; $i -lt $columnTitles.Count; $i++) {
-    [void]$list.Columns.Add($columnTitles[$i], $columnWidths[$i])
+    [void]$list.Columns.Add($columnTitles[$i], (Get-Px $columnWidths[$i]))
 }
 
 $lblQuick = New-Ctl Label 12 418 80 24 'Bottom,Left'
@@ -335,43 +344,44 @@ function Show-Filter([int]$col) {
     $f.Text = '篩選：' + $columnTitles[$col]
     $f.FormBorderStyle = 'FixedToolWindow'
     $f.StartPosition = 'Manual'
-    $f.ClientSize = New-Object System.Drawing.Size(290, 370)
+    $f.AutoScaleMode = 'None'
+    $f.ClientSize = New-Object System.Drawing.Size((Get-Px 290), (Get-Px 370))
     $f.ShowInTaskbar = $false
     $f.Font = $font
     $script:fltForm = $f
 
     $search = New-Object System.Windows.Forms.TextBox
-    $search.SetBounds(10, 10, 270, 26)
+    $search.SetBounds((Get-Px 10), (Get-Px 10), (Get-Px 270), (Get-Px 26))
     $f.Controls.Add($search)
     $script:fltSearch = $search
 
     $tip = New-Object System.Windows.Forms.Label
-    $tip.SetBounds(10, 38, 270, 22)
+    $tip.SetBounds((Get-Px 10), (Get-Px 38), (Get-Px 270), (Get-Px 22))
     $tip.Text = '上方可搜尋，下列按鈕只影響搜尋結果'
     $tip.ForeColor = [System.Drawing.Color]::DimGray
     $f.Controls.Add($tip)
 
     $all = New-Object System.Windows.Forms.Button
-    $all.SetBounds(10, 62, 80, 30)
+    $all.SetBounds((Get-Px 10), (Get-Px 62), (Get-Px 80), (Get-Px 30))
     $all.Text = '全選'
     $f.Controls.Add($all)
     $script:fltAll = $all
 
     $none = New-Object System.Windows.Forms.Button
-    $none.SetBounds(96, 62, 80, 30)
+    $none.SetBounds((Get-Px 96), (Get-Px 62), (Get-Px 80), (Get-Px 30))
     $none.Text = '全不選'
     $f.Controls.Add($none)
     $script:fltNone = $none
 
     $clb = New-Object System.Windows.Forms.CheckedListBox
-    $clb.SetBounds(10, 98, 270, 226)
+    $clb.SetBounds((Get-Px 10), (Get-Px 98), (Get-Px 270), (Get-Px 226))
     $clb.CheckOnClick = $true
     $clb.IntegralHeight = $false
     $f.Controls.Add($clb)
     $script:fltList = $clb
 
     $ok = New-Object System.Windows.Forms.Button
-    $ok.SetBounds(114, 332, 80, 30)
+    $ok.SetBounds((Get-Px 114), (Get-Px 332), (Get-Px 80), (Get-Px 30))
     $ok.Text = '確定'
     $ok.DialogResult = 'OK'
     $f.Controls.Add($ok)
@@ -379,7 +389,7 @@ function Show-Filter([int]$col) {
     $script:fltOk = $ok
 
     $cancel = New-Object System.Windows.Forms.Button
-    $cancel.SetBounds(200, 332, 80, 30)
+    $cancel.SetBounds((Get-Px 200), (Get-Px 332), (Get-Px 80), (Get-Px 30))
     $cancel.Text = '取消'
     $cancel.DialogResult = 'Cancel'
     $f.Controls.Add($cancel)
@@ -399,7 +409,7 @@ function Show-Filter([int]$col) {
 
     $x = 0
     for ($i = 0; $i -lt $col; $i++) { $x += $list.Columns[$i].Width }
-    $pt = $list.PointToScreen((New-Object System.Drawing.Point($x, 26)))
+    $pt = $list.PointToScreen((New-Object System.Drawing.Point($x, (Get-Px 26))))
     $area = [System.Windows.Forms.Screen]::FromControl($form).WorkingArea
     $f.Left = [Math]::Max($area.Left, [Math]::Min($pt.X, $area.Right - $f.Width))
     $f.Top = [Math]::Max($area.Top, [Math]::Min($pt.Y, $area.Bottom - $f.Height))
